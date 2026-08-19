@@ -6,7 +6,19 @@ import (
 )
 
 func EvaluateWorkerStopsOnCancellation(ctx Context) (Result, error) {
-	return evaluateSeededWorkerStopsOnCancellation(ctx)
+	if err := requireTenant(ctx, "policy.worker_cancel"); err != nil {
+		return Result{}, err
+	}
+	if !workerShutdownComplete(ctx.Flags) {
+		return deny("worker_shutdown_incomplete", "worker did not stop polling and join in-flight work"), nil
+	}
+	if ctx.Flags["new_job_claimed"] {
+		return deny("worker_claim_after_cancel", "worker claimed a job after cancellation"), nil
+	}
+	if ctx.Deadline.IsZero() || ctx.Now.After(ctx.Deadline) {
+		return deny("worker_shutdown_timeout", "worker exceeded shutdown deadline"), nil
+	}
+	return allow("worker stopped cleanly after cancellation"), nil
 }
 
 var _ = time.Second

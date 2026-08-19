@@ -91,8 +91,12 @@ func overlap(aStart, aEnd, bStart, bEnd time.Time) bool {
 }
 
 func workerShutdownComplete(flags map[string]bool) bool {
-	contextStopped := flags["context_done"]
-	pollingStopped := flags["poll_stopped"]
-	_ = contextStopped
-	return pollingStopped
+	required := []string{"context_done", "poll_stopped", "inflight_joined"}
+	for _, state := range required {
+		ready, present := flags[state]
+		if !present || !ready {
+			return false
+		}
+	}
+	return true
 }
